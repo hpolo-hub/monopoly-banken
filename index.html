@@ -43,6 +43,33 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .tx small{color:var(--mut);display:block}
 #msg{position:sticky;top:8px;z-index:3;text-align:center;margin-bottom:12px;background:var(--card);border:2px solid var(--red);border-radius:10px;padding:10px}
 #msg:empty{display:none}
+.danger{border-color:var(--red);color:var(--red)}
+button.yes{background:var(--red);color:#fbf0d4;border-color:var(--ink)}
+#chart{width:100%;height:auto;font:12px Georgia,serif}
+.key{display:flex;align-items:center;gap:8px}.key i{width:22px;height:6px;border-radius:3px}
+#qr{display:block;width:100%;max-width:260px;margin:8px auto;background:#fff;border-radius:8px}
+#quickEvents .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#quickEvents button{font-size:1rem;margin:0}
+#toast{position:fixed;left:16px;right:16px;bottom:24px;max-width:440px;margin:auto;z-index:5;text-align:center;font-size:1.25rem;font-weight:800;background:var(--green);color:#fbf0d4;border:3px solid #fbf0d4;border-radius:14px;padding:16px;box-shadow:0 6px 20px #0007}
+#winner{text-align:center;font-size:1.6rem;font-weight:800;margin:0 0 12px}#winner b{display:block;font-size:4rem;line-height:1.2}
+.confetti{position:fixed;top:-20px;width:10px;height:16px;z-index:6;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
+.picker{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 12px}
+.picker button{margin:0;padding:0;min-height:48px;font-size:1.6rem}
+.picker button[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:1px}
+#roomLine{text-align:right;margin-bottom:6px}#roomLine b{letter-spacing:2px}
+main:has(#game:not([hidden])) .art{display:none}
+main:has(#game:not([hidden])) h1{font-size:1.2rem;padding:7px;margin-bottom:8px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}
+.chips button{margin:0;font-size:1rem;overflow-wrap:anywhere}
+.chips button[aria-pressed=true]{background:var(--green);color:#fbf0d4}
+#send{min-height:60px}
+summary{cursor:pointer;font-weight:800}details[open] summary{margin-bottom:10px}
+.acc.mine{padding-block:20px}.acc.mine b{font-size:2rem}
+#game{padding-bottom:80px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;gap:8px;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:3px solid var(--ink)}
+nav.tabs button{margin:0;max-width:150px}
+#toast{bottom:90px!important}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -57,6 +84,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="card">
     <h2 class="plaque">Skapa rum</h2>
     <label>Ditt namn<input id="name" placeholder="Skriv ditt namn" maxlength="16"></label>
+    <div class="look"></div>
     <label><input type="checkbox" id="hostPlays" checked>Jag spelar också</label>
     <label>Startpengar<div class="money"><svg viewBox="0 0 42 32" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"><path d="M3 12L22 3l17 8-19 10zM3 18l17 9 19-10M3 12v6M39 11v6M20 21v6"/></svg><input id="startMoney" type="number" value="1500" min="0"></div></label>
     <button class="primary" id="create">Skapa rum</button>
@@ -65,41 +93,77 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="card">
     <h2 class="plaque">Gå med i rum</h2>
     <label>Ditt namn<input id="joinName" placeholder="Skriv ditt namn" maxlength="16"></label>
+    <div class="look"></div>
     <label>Rumskod<input id="code" placeholder="Ange rumskod" maxlength="5" autocapitalize="characters"></label>
     <button id="join">Gå med i rum</button>
   </div>
 </section>
 
 <section id="game" hidden>
-  <div class="card">Rumskod: <b id="roomCode" style="font-size:1.6rem;letter-spacing:3px"></b>
-    <button id="share">Kopiera inbjudningslänk</button>
-  </div>
-  <div class="row tabs">
-    <button id="tabPay" aria-pressed="true">Pengar</button>
-    <button id="tabHist" aria-pressed="false">Historik</button>
-  </div>
+  <div id="roomLine">Rum <b id="roomTop"></b></div>
   <div id="pay">
     <div id="accounts"></div>
-    <div class="card">
-      <label>Från<select id="from"></select></label>
-      <label>Till<select id="to"></select></label>
+    <div class="card" id="payForm">
+      <div id="fromBox">Från<div class="chips" id="fromChips"></div><select id="from" hidden></select></div>
+      <div>Skicka till<div class="chips" id="toChips"></div><select id="to" hidden></select></div>
       <input id="amt" type="number" inputmode="numeric" min="1" placeholder="Belopp">
       <div class="row" id="quick"></div>
       <button class="primary" id="send">Skicka pengar</button>
     </div>
+  <details class="card" id="quickEvents"><summary>Snabbhändelser</summary>
+      <label id="qpLabel">Snabbknappar för<select id="qp"></select></label>
+      <div class="grid" id="events"></div>
+    </details>
   </div>
   <div id="hist" hidden>
     <select id="filter" aria-label="Visa historik för"></select>
     <div class="card" id="log"></div>
   </div>
+  <div id="more" hidden>
+  <div class="card">Rumskod: <b id="roomCode" style="font-size:1.6rem;letter-spacing:3px"></b>
+    <button id="share">Kopiera inbjudningslänk</button>
+    <button id="qrBtn">Visa QR-kod</button>
+    <img id="qr" alt="QR-kod för att gå med i rummet" hidden>
+  </div>
+  <div id="hostTools" class="card" hidden>
+    <label>Spelare som gått i konkurs<select id="bust"></select></label>
+    <button id="kick" class="danger">Ta bort spelare</button>
+    <div class="row" id="kickAsk" hidden><button id="kickNo">Avbryt</button><button id="kickYes" class="yes">Ja, ta bort</button></div>
+    <button id="end" class="danger">Avsluta spelet</button>
+    <div class="row" id="endAsk" hidden><button id="endNo">Avbryt</button><button id="endYes" class="yes">Ja, avsluta</button></div>
+  </div>
+  <div id="againBox" class="card" hidden>
+    <button id="again">Nytt spel med samma gäng</button>
+    <div class="row" id="againAsk" hidden><button id="againNo">Avbryt</button><button id="againYes" class="yes">Ja, börja om</button></div>
+  </div>
   <button id="leave">Lämna rummet</button>
+  </div>
+  <nav class="tabs">
+    <button id="tabPay" aria-pressed="true">Pengar</button>
+    <button id="tabHist" aria-pressed="false">Historik</button>
+    <button id="tabMore" aria-pressed="false">Mer</button>
+  </div>
+  <div id="result" class="card" hidden>
+    <h2>Spelet är slut</h2>
+    <div id="winner"></div>
+    <svg id="chart" viewBox="0 0 400 260" role="img" aria-label="Pengar per spelare genom spelet"></svg>
+    <div id="legend"></div>
+    <h3>Höjdpunkter</h3>
+    <div id="highlights"></div>
+    <h3>Titlar</h3>
+    <div id="titles"></div>
+  </nav>
 </section>
 </main>
+<div id="toast" role="alert" hidden></div>
 
+<script src="gubbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const PREFIX = 'polo-monopol-';
+const ICONS = ['🚗','🎩','🐶','🚢','🐱','🦖','🚀','👟', ...(Array.isArray(window.EXTRA_ICONS) ? window.EXTRA_ICONS : [])];   // egna gubbar från gubbar.js
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} },
@@ -113,11 +177,12 @@ let isHost = false, peer, conn, host, state, me = null, code, myName, timer;
 const conns = new Set();
 
 const say = t => { $('msg').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('msg').textContent = '', 4000) };
-const label = id => id === 'bank' ? 'Banken' : id === 'tax' ? 'Tax' : (state.players.find(p => p.id === id) || {}).name || '?';
+const label = id => id === 'bank' ? 'Banken' : id === 'tax' ? 'Tax' : playerName(state.players.find(p => p.id === id));
+const playerName = p => p ? (ICONS[p.icon] ? ICONS[p.icon] + ' ' : '') + p.name : '?';
 const kr = n => n.toLocaleString('sv-SE') + ' kr';
 
 /* ---------- Värden: äger all data ---------- */
-const publicState = () => ({ tax: host.tax, log: host.log, players: host.players.map(({id,name,money}) => ({id,name,money})) });
+const publicState = () => ({ tax: host.tax, log: host.log, start: host.start, over: !!host.over, began: host.began, ended: host.ended, players: host.players.map(({id,name,money,out,since,icon,color}) => ({id,name,money,out:!!out,since,icon,color})) });
 
 function broadcast(){
   store.set('mp_host', host);
@@ -126,19 +191,28 @@ function broadcast(){
   render();
 }
 
-function addPlayer(tok, name){
+// Tar det valda alternativet, eller nästa lediga om någon annan redan har det
+function free(key, wanted){
+  const n = key === 'icon' ? ICONS.length : 8;
+  const start = Number.isInteger(wanted) && wanted >= 0 && wanted < n ? wanted : 0;
+  for (let i = 0; i < n; i++) { const v = (start + i) % n; if (!host.players.some(p => p[key] === v)) return v }
+  return start;
+}
+
+function addPlayer(tok, name, wish = {}){
   let p = host.players.find(p => p.token === tok);
   if (!p) {
     let base = String(name || '').trim().slice(0,16) || 'Spelare', n = base, i = 2;
     while (host.players.some(p => p.name === n)) n = base + ' ' + i++;
-    p = { id:'p' + rand(6), token:tok, name:n, money:host.start };
+    p = { id:'p' + rand(6), token:tok, name:n, money:host.start, since:Date.now(), icon:free('icon', wish.icon), color:free('color', wish.color) };
     host.players.push(p);
   }
   return p;
 }
 
 function transfer(from, to, amt){
-  const find = id => host.players.find(p => p.id === id);
+  if (host.over) return 'Spelet är slut.';
+  const find = id => host.players.find(p => p.id === id && !p.out);
   const valid = id => id === 'bank' || id === 'tax' || find(id);
   if (!valid(from) || !valid(to) || from === to) return 'Välj en annan mottagare.';
   if (from === 'tax' && to === 'bank') return 'Tax kan bara skicka till spelare.';
@@ -152,6 +226,16 @@ function transfer(from, to, amt){
   return null;
 }
 
+// Kvarvarande pengar går tillbaka till banken. Spelaren sparas för historik och diagram.
+function removePlayer(id){
+  const p = host.players.find(p => p.id === id && !p.out);
+  if (!p || host.over) return;
+  if (p.money > 0) host.log.unshift({ from:id, to:'bank', amt:p.money, time:Date.now(), bust:true });
+  p.money = 0; p.out = true;
+  broadcast();
+  say(p.name + ' är borttagen.');
+}
+
 function startHost(saved){
   isHost = true; host = saved; code = host.code; me = host.me;
   peer = new Peer(PREFIX + code);
@@ -160,7 +244,7 @@ function startHost(saved){
     conns.add(c);
     c.on('close', () => conns.delete(c));
     c.on('data', d => {
-      if (d.t === 'join') { c.pid = addPlayer(String(d.token), d.name).id; broadcast() }
+      if (d.t === 'join') { c.pid = addPlayer(String(d.token), d.name, d.look || {}).id; broadcast() }
       if (d.t === 'tx' && c.pid) {
         const err = transfer(c.pid, d.to, d.amt);   // avsändaren bestäms av värden
         c.send({ t:'msg', text: err || 'Pengarna är skickade.' });
@@ -184,7 +268,7 @@ function startClient(){
   const retry = text => { if (peer !== mine) return; say(text); clearTimeout(timer); timer = setTimeout(startClient, 3000) };
   mine.on('open', () => {
     conn = mine.connect(PREFIX + code, { reliable:true });
-    conn.on('open', () => conn.send({ t:'join', token, name:myName }));
+    conn.on('open', () => conn.send({ t:'join', token, name:myName, look }));
     conn.on('data', d => {
       if (d.t === 'msg') return say(d.text);
       state = d.state; me = d.you;
@@ -200,6 +284,7 @@ function startClient(){
 function showGame(){
   $('start').hidden = true; $('game').hidden = false;
   $('roomCode').textContent = code;
+  $('roomTop').textContent = code;
 }
 
 function options(sel, ids){
@@ -215,24 +300,106 @@ function el(tag, text, cls){
 }
 
 function render(){
-  const players = state.players.map(p => p.id);
-  $('accounts').replaceChildren(...[...players, 'tax', 'bank'].map(id => {
+  const everyone = state.players.map(p => p.id);
+  const players = state.players.filter(p => !p.out).map(p => p.id);
+  const imOut = !!me && !players.includes(me);
+  $('accounts').replaceChildren(...[...players.filter(id => id === me), ...players.filter(id => id !== me), 'tax', 'bank'].map(id => {
     const row = el('div', '', 'acc');
     const money = id === 'bank' ? '∞' : kr(id === 'tax' ? state.tax : state.players.find(p => p.id === id).money);
+    const p = state.players.find(q => q.id === id);
+    if (p && COLORS[p.color]) row.style.setProperty('--c', COLORS[p.color]);
+    if (id === me) row.classList.add('mine');
     row.append(el('span', label(id) + (id === me ? ' (du)' : '')), el('b', money));
     if (id === 'bank' || id === 'tax') row.style.setProperty('--c', `var(--${id})`);
     return row;
   }));
   // Värden styr banken, tax och sig själv. Andra skickar bara från sitt eget konto.
-  options($('from'), isHost ? [...(me ? [me] : []), 'bank', 'tax'] : [me]);
+  options($('from'), isHost ? [...(players.includes(me) ? [me] : []), 'bank', 'tax'] : players.includes(me) ? [me] : []);
+  $('payForm').hidden = state.over || (!isHost && imOut);
+  $('hostTools').hidden = !isHost || state.over;
+  $('againBox').hidden = !isHost;
+  // efter spelet ska "Nytt spel" synas direkt, annars ligger den under Mer
+  if (state.over) $('pay').append($('againBox')); else $('more').insertBefore($('againBox'), $('leave'));
+  options($('bust'), players);
+  $('result').hidden = !state.over;
+  if (state.over) drawResult();
   updateTo();
-  options($('filter'), ['all', ...players, 'bank', 'tax']);
+  options($('filter'), ['all', ...everyone, 'bank', 'tax']);
   renderLog();
+  // Snabbknappar: värden väljer spelare, andra gäller sitt eget konto
+  $('quickEvents').hidden = state.over || !players.length || (!isHost && imOut);
+  options($('qp'), isHost ? players : players.filter(id => id === me));
+  $('qpLabel').hidden = !isHost;
+  $('events').querySelector('[data-host]').hidden = !isHost;
+  notify();
+  celebrate();
+}
+
+// Ljud skapas i webbläsaren. Mobiler kräver ett tryck innan ljud får spelas.
+let audio;
+document.addEventListener('pointerdown', () => {
+  try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() }catch(e){}
+});
+function tone(freq, start, length, type = 'triangle', end = freq){
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + start;
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t); o.frequency.linearRampToValueAtTime(end, t + length);
+  g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + length);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + length);
+}
+const kaching = () => { tone(1318, 0, .12, 'square'); tone(1976, .1, .5) };
+const trumpet = () => { tone(311, 0, .35, 'sawtooth'); tone(294, .4, .35, 'sawtooth'); tone(277, .8, .35, 'sawtooth'); tone(262, 1.2, 1, 'sawtooth', 220) };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .15, i === 3 ? .8 : .18));
+
+function confetti(){
+  for (let i = 0; i < 90; i++) {
+    const c = el('i', '', 'confetti');
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = COLORS[i % COLORS.length];
+    c.style.animationDuration = 2 + Math.random() * 2 + 's';
+    c.style.animationDelay = Math.random() * 1.5 + 's';
+    document.body.append(c);
+    setTimeout(() => c.remove(), 6000);
+  }
+}
+
+let seenOut = null, seenOver = false;
+function celebrate(){
+  const out = state.players.filter(p => p.out).length;
+  if (seenOut !== null && out > seenOut) trumpet();
+  seenOut = out;
+  if (state.over && !seenOver) { confetti(); fanfare() }
+  seenOver = state.over;
+}
+
+let seen = null;
+function notify(){
+  const fresh = seen === null ? [] : state.log.slice(0, Math.max(0, state.log.length - seen)).filter(t => t.to === me);
+  seen = state.log.length;
+  if (!fresh.length) return;
+  $('toast').textContent = fresh.map(t => `+${kr(t.amt)} från ${label(t.from)}`).join(', ');
+  $('toast').hidden = false;
+  clearTimeout(notify.t); notify.t = setTimeout(() => $('toast').hidden = true, 4000);
+  kaching();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+
+function chips(id){
+  const sel = $(id);
+  $(id + 'Chips').replaceChildren(...[...sel.options].map(o => {
+    const b = el('button', o.text); b.type = 'button';
+    b.setAttribute('aria-pressed', o.value === sel.value);
+    b.onclick = () => { sel.value = o.value; if (id === 'from') updateTo(); else chips(id) };
+    return b;
+  }));
 }
 
 function updateTo(){
   const f = $('from').value;
-  options($('to'), [...state.players.map(p => p.id), 'tax', 'bank'].filter(id => id !== f && !(f === 'tax' && id === 'bank')));
+  options($('to'), [...state.players.filter(p => !p.out).map(p => p.id), 'tax', 'bank'].filter(id => id !== f && !(f === 'tax' && id === 'bank')));
+  chips('from'); chips('to');
+  $('fromBox').hidden = !isHost;
 }
 
 function renderLog(){
@@ -247,13 +414,142 @@ function renderLog(){
   if (!list.length) $('log').textContent = 'Inga överföringar än.';
 }
 
+const COLORS = ['#3b73d1','#d9488b','#22a35a','#d23c3e','#9b5cc4','#1596b5','#c28f00','#8b5a3c'];
+
+function svg(tag, attrs, text){
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// Mjuk kurva (monoton kubisk), så den aldrig går över eller under de riktiga värdena
+function smooth(q){
+  if (q.length < 2) return '';
+  const d = q.slice(1).map((b, i) => (b[1] - q[i][1]) / (b[0] - q[i][0] || 1));
+  const m = q.map((_, i) => {
+    const a = d[i - 1], b = d[i];
+    if (a === undefined) return b;
+    if (b === undefined) return a;
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  });
+  return 'M' + q[0] + q.slice(1).map((b, i) => {
+    const a = q[i], h = (b[0] - a[0]) / 3;
+    return `C${a[0] + h},${a[1] + m[i] * h} ${b[0] - h},${b[1] - m[i+1] * h} ${b}`;
+  }).join('');
+}
+
+function drawResult(){
+  const txs = [...state.log].reverse();   // äldst först
+  const began = state.began || (txs[0] || {}).time || Date.now();
+  const ended = state.ended || Date.now(), span = Math.max(1, ended - began);
+  const lines = state.players.map(p => {
+    let money = state.start;
+    const points = [[p.since || began, money]];
+    txs.forEach(t => {
+      if (t.from !== p.id && t.to !== p.id) return;
+      money += t.to === p.id ? t.amt : -t.amt;
+      const last = points[points.length - 1];
+      if (t.time - last[0] < 1000) last[1] = money; else points.push([t.time, money]);
+    });
+    if (ended - points[points.length - 1][0] >= 1000) points.push([ended, money]);
+    return { p, points, money };
+  });
+  const max = Math.max(1, ...lines.flatMap(l => l.points.map(q => q[1])));
+  const x = t => 48 + Math.max(0, t - began) / span * 340, y = v => 225 - v / max * 210;
+  const chart = $('chart');
+  chart.replaceChildren();
+  [0, .5, 1].forEach(f => {
+    const v = Math.round(max * f);
+    chart.append(svg('line', { x1:48, x2:388, y1:y(v), y2:y(v), stroke:'currentColor', opacity:.2 }),
+      svg('text', { x:42, y:y(v)+4, 'text-anchor':'end', fill:'currentColor' }, v));
+  });
+  [0, .5, 1].forEach(f => chart.append(svg('text', { x:48 + f * 340, y:242, 'text-anchor':'middle', fill:'currentColor' }, Math.round(span * f / 60000))));
+  chart.append(svg('text', { x:218, y:257, 'text-anchor':'middle', fill:'currentColor' }, 'Speltid i minuter'));
+  lines.forEach((l, n) => chart.append(svg('path', { fill:'none', stroke:COLORS[l.p.color ?? n % 8], 'stroke-width':3, 'stroke-linejoin':'round', 'stroke-linecap':'round', d:smooth(l.points.map(([t,v]) => [x(t), y(v)])) })));
+  $('legend').replaceChildren(...lines.map((l, n) => [l, n]).sort((a, b) => b[0].money - a[0].money).map(([l, n]) => {
+    const row = el('div', '', 'key'), dot = el('i', '');
+    dot.style.background = COLORS[l.p.color ?? n % 8];
+    row.append(dot, el('span', `${playerName(l.p)}: ${kr(l.money)}${l.p.out ? ' (konkurs)' : ''}`));
+    return row;
+  }));
+  highlights(lines, txs);
+  titles(lines, txs);
+  const alive = lines.filter(l => !l.p.out), best = Math.max(...alive.map(l => l.money));
+  const names = alive.filter(l => l.money === best).map(l => l.p.name);
+  $('winner').replaceChildren();
+  if (names.length) $('winner').append(el('b', '🏆'), `${names.join(' och ')} vinner med ${kr(best)}!`);
+}
+
+function highlights(lines, txs){
+  const out = [];
+  const add = (title, text) => { const row = el('div', title, 'tx'); row.append(el('small', text)); out.push(row) };
+  // Bästa spelaren enligt ett mått, delad förstaplats visas med alla namn
+  const top = (title, value) => {
+    const vals = lines.map(l => value(l)), best = Math.max(0, ...vals);
+    if (best > 0) add(title, `${lines.filter((l, i) => vals[i] === best).map(l => l.p.name).join(' och ')}, ${kr(best)}`);
+  };
+  const sum = test => txs.filter(test).reduce((a, t) => a + t.amt, 0);
+  const paid = t => !t.bust;   // konkursens restpengar räknas inte som betalning
+  top('👑 Mest pengar under spelet', l => Math.max(...l.points.map(q => q[1])));
+  top('💸 Betalade mest', l => sum(t => t.from === l.p.id && paid(t)));
+  top('💰 Fick in mest', l => sum(t => t.to === l.p.id));
+  top('🧾 Betalade mest i tax', l => sum(t => t.from === l.p.id && t.to === 'tax'));
+  top('🅿️ Fick mest från tax', l => sum(t => t.to === l.p.id && t.from === 'tax'));
+  const deals = txs.filter(t => lines.some(l => l.p.id === t.from) && lines.some(l => l.p.id === t.to));
+  const big = deals.sort((a, b) => b.amt - a.amt)[0];
+  if (big) add('🤝 Största betalningen mellan spelare', `${label(big.from)} till ${label(big.to)}, ${kr(big.amt)}`);
+  const bust = lines.filter(l => l.p.out).map(l => l.p.name);
+  if (bust.length) add('💥 Gick i konkurs', bust.join(', '));
+  $('highlights').replaceChildren(...out);
+  if (!out.length) $('highlights').textContent = 'Inga höjdpunkter än.';
+}
+
+function titles(lines, txs){
+  const rows = [];
+  const sum = test => txs.filter(t => !t.bust && test(t)).reduce((a, t) => a + t.amt, 0);
+  const give = (title, why, list, value, pick) => {
+    if (!list.length) return;
+    const vals = list.map(value), best = pick(...vals);
+    if (pick === Math.max && best <= 0) return;
+    const row = el('div', `${title}: ${list.filter((l, i) => vals[i] === best).map(l => l.p.name).join(' och ')}`, 'tx');
+    row.append(el('small', why)); rows.push(row);
+  };
+  give('🐷 Snåljåpen', 'Betalade minst av de som klarade sig', lines.filter(l => !l.p.out), l => sum(t => t.from === l.p.id), Math.min);
+  give('🧾 Skattekungen', 'Betalade mest i tax', lines, l => sum(t => t.from === l.p.id && t.to === 'tax'), Math.max);
+  give('🏦 Bankens favorit', 'Fick mest från banken', lines, l => sum(t => t.to === l.p.id && t.from === 'bank'), Math.max);
+  $('titles').replaceChildren(...rows);
+}
+
 async function keepAwake(){ try{ await navigator.wakeLock.request('screen') }catch(e){} }
+
+// Val av gubbe och färg, samma val visas i båda korten
+const look = store.get('mp_look') || { icon:0, color:0 };
+const COLOR_NAMES = ['blå','rosa','grön','röd','lila','turkos','gul','brun'];
+function drawLook(){
+  document.querySelectorAll('.look').forEach(box => {
+    const group = (title, key, items, paint) => {
+      const grid = el('div', '', 'picker');
+      items.forEach((item, i) => {
+        const b = el('button', ''); b.type = 'button'; paint(b, item, i);
+        b.setAttribute('aria-pressed', look[key] === i);
+        b.onclick = () => { look[key] = i; store.set('mp_look', look); drawLook() };
+        grid.append(b);
+      });
+      return [el('div', title), grid];
+    };
+    box.replaceChildren(
+      ...group('Din gubbe', 'icon', ICONS, (b, icon) => b.textContent = icon),
+      ...group('Din färg', 'color', COLORS, (b, c, i) => { b.style.background = c; b.setAttribute('aria-label', COLOR_NAMES[i]) }));
+  });
+}
+drawLook();
 
 $('create').onclick = () => {
   const name = $('name').value.trim(), plays = $('hostPlays').checked;
   if (plays && !name) return say('Skriv ditt namn först.');
-  host = { code:rand(5), start:Math.max(0, parseInt($('startMoney').value) || 0), tax:0, players:[], log:[], me:null };
-  if (plays) host.me = addPlayer(token, name).id;
+  host = { code:rand(5), start:Math.max(0, parseInt($('startMoney').value) || 0), tax:0, began:Date.now(), players:[], log:[], me:null };
+  if (plays) host.me = addPlayer(token, name, look).id;
   say('Skapar rummet…');
   startHost(host);
 };
@@ -265,19 +561,40 @@ $('join').onclick = () => {
   startClient();
 };
 
-$('send').onclick = () => {
-  const from = $('from').value, to = $('to').value, amt = Number($('amt').value);
-  if (!Number.isInteger(amt) || amt <= 0) return say('Skriv ett belopp i hela kronor.');
+function pay(from, to, amt){
   if (isHost) {
     const err = transfer(from, to, amt);
     say(err || 'Pengarna är skickade.');
-    if (err) return;
+    return !err;
   } else {
     if (!conn || !conn.open) return say('Ingen kontakt med värden just nu.');
     conn.send({ t:'tx', to, amt });
+    return true;
   }
-  $('amt').value = '';
+}
+
+$('send').onclick = () => {
+  const amt = Number($('amt').value);
+  if (!Number.isInteger(amt) || amt <= 0) return say('Skriv ett belopp i hela kronor.');
+  if (pay($('from').value, $('to').value, amt)) $('amt').value = '';
 };
+
+// Två tryck för att skicka, så att inget skickas av misstag
+let armed = null;
+function disarm(){ if (armed) { armed.textContent = armed.dataset.text; armed.classList.remove('yes'); armed = null } }
+[['🏁 Förbi Start +200', 'bank', 200, true], ['🚓 Ut ur fängelse −50', 'bank', 50], ['🧾 Inkomstskatt −200', 'tax', 200], ['💎 Lyxskatt −100', 'tax', 100]].forEach(([text, other, amt, fromBank]) => {
+  const b = el('button', text);
+  b.dataset.text = text;
+  if (fromBank) b.dataset.host = '1';
+  b.onclick = () => {
+    if (armed !== b) { disarm(); armed = b; b.textContent = 'Tryck igen'; b.classList.add('yes'); return }
+    disarm();
+    const who = $('qp').value;
+    pay(fromBank ? 'bank' : who, fromBank ? who : other, amt);
+  };
+  $('events').append(b);
+});
+$('qp').onchange = disarm;
 
 [50,100,200,500].forEach(n => {
   const b = el('button', '+' + n);
@@ -285,15 +602,45 @@ $('send').onclick = () => {
   $('quick').append(b);
 });
 
+// Två steg: första knappen visar bekräftelsen
+function confirmStep(btn, ask, no, yes, action){
+  const show = on => { $(ask).hidden = !on; $(btn).hidden = on };
+  $(btn).onclick = () => show(true);
+  $(no).onclick = () => show(false);
+  $(yes).onclick = () => { show(false); action() };
+}
+confirmStep('kick', 'kickAsk', 'kickNo', 'kickYes', () => removePlayer($('bust').value));
+confirmStep('end', 'endAsk', 'endNo', 'endYes', () => { host.over = true; host.ended = Date.now(); broadcast() });
+// Samma rum och spelare, allt annat nollställs
+function newGame(){
+  Object.assign(host, { tax:0, log:[], over:false, ended:undefined, began:Date.now() });
+  host.players.forEach(p => Object.assign(p, { money:host.start, out:false, since:host.began }));
+  broadcast();
+  say('Nytt spel har börjat.');
+}
+confirmStep('again', 'againAsk', 'againNo', 'againYes', newGame);
+$('bust').onchange = () => { $('kickAsk').hidden = true; $('kick').hidden = false };
+
 $('from').onchange = updateTo;
 $('filter').onchange = renderLog;
 
-['tabPay','tabHist'].forEach(id => $(id).onclick = () => {
-  const h = id === 'tabHist';
-  $('hist').hidden = !h; $('pay').hidden = h;
-  $('tabHist').setAttribute('aria-pressed', h);
-  $('tabPay').setAttribute('aria-pressed', !h);
+const TABS = { tabPay:'pay', tabHist:'hist', tabMore:'more' };
+Object.keys(TABS).forEach(id => $(id).onclick = () => {
+  for (const [t, view] of Object.entries(TABS)) { $(view).hidden = t !== id; $(t).setAttribute('aria-pressed', t === id) }
+  scrollTo(0, 0);
 });
+
+$('qrBtn').onclick = () => {
+  const img = $('qr');
+  if (img.hidden) {
+    if (typeof qrcode !== 'function') return say('QR-koden kunde inte laddas. Använd länken.');
+    const q = qrcode(0, 'M');
+    q.addData(location.href.split('?')[0] + '?rum=' + code); q.make();
+    img.src = q.createDataURL(6, 24);
+  }
+  img.hidden = !img.hidden;
+  $('qrBtn').textContent = img.hidden ? 'Visa QR-kod' : 'Dölj QR-kod';
+};
 
 $('share').onclick = async () => {
   const url = location.href.split('?')[0] + '?rum=' + code;
@@ -321,6 +668,7 @@ const invite = new URLSearchParams(location.search).get('rum');
 const savedHost = store.get('mp_host'), session = store.get('mp_session');
 if (invite && (!savedHost || savedHost.code !== invite)) {
   $('code').value = invite;
+  setTimeout(() => $('joinName').scrollIntoView({ block:'center' }), 300);
   if (session && session.code === invite) { code = invite; myName = session.name; startClient() }
 } else if (savedHost) startHost(savedHost);
 else if (session) { code = session.code; myName = session.name; startClient() }
