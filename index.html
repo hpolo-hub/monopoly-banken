@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monopoly banken</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,800;1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#dfeccf;--card:#f9f0da;--ink:#111c17;--mut:#5f6258;--green:#0e4a2a;--red:#b01c1e;--cream:#fbf0d4;--shadow:#6f9e76;--accent:#0e4a2a}
+@media(prefers-color-scheme:dark){:root{--bg:#10231a;--card:#1e2c23;--ink:#f3ead3;--mut:#adb5a6;--shadow:#000;--accent:#a8d5b5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.35 'Source Serif 4',Georgia,serif;overflow-x:hidden}
+main{max-width:480px;margin:auto;padding:12px 18px 40px;position:relative;z-index:1}
+.strip{position:fixed;width:200px;height:28px;border-block:3px solid var(--ink);background:repeating-linear-gradient(90deg,#f6ebcd 0 36px,#111c17 36px 39px,#cf4a43 39px 75px,#111c17 75px 78px,#f6ebcd 78px 114px,#111c17 114px 117px,#7fae85 117px 153px,#111c17 153px 156px)}
+.tl{top:22px;left:-90px;transform:rotate(-38deg)}.tr{top:22px;right:-90px;transform:rotate(38deg)}.bl{bottom:18px;left:-110px;transform:rotate(38deg)}.br{bottom:18px;right:-110px;transform:rotate(-38deg)}
+.art{display:block;width:210px;margin:0 auto -14px;position:relative;z-index:2}
+.plaque{position:relative;isolation:isolate;margin:0;text-align:center;color:#fbf0d4;background:var(--c);font-weight:800;clip-path:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 9px) 7px,100% 12px,100% calc(100% - 12px),calc(100% - 9px) calc(100% - 7px),calc(100% - 12px) 100%,12px 100%,9px calc(100% - 7px),0 calc(100% - 12px),0 12px,9px 7px)}
+.plaque::before{content:"";position:absolute;inset:4px 7px;border:2px solid #fbf0d4;border-radius:4px;z-index:-1}
+h1.plaque{--c:var(--red);font-size:clamp(1.5rem,7.6vw,2.15rem);text-transform:uppercase;padding:14px 12px;margin-bottom:30px}
+h2.plaque{--c:var(--green);font-size:1.5rem;padding:9px 20px;width:84%;margin:-40px auto 12px}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:20px;padding:16px 20px;margin-bottom:16px;box-shadow:5px 6px 0 var(--shadow)}
+#start .card{margin-top:28px}
+.or{display:flex;align-items:center;gap:14px;margin:8px 0;font-style:italic}
+.or::before,.or::after{content:"";flex:1;border-top:2px solid var(--ink)}
+.or span{border:2px solid var(--red);border-radius:8px;padding:2px 24px;background:var(--card)}
+label{display:block}
+input,select,button{font:inherit;width:100%;min-height:48px;padding:10px 14px;margin:4px 0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink)}
+input::placeholder{color:var(--mut);font-weight:400}
+input[type=checkbox]{width:28px;height:28px;min-height:0;margin:0 10px 0 0;vertical-align:-8px;accent-color:var(--green)}
+.money{position:relative}.money input{padding-left:66px}
+.money svg{position:absolute;left:14px;top:16px;width:42px;height:32px;pointer-events:none}
+button{font-weight:800;font-size:1.15rem;cursor:pointer;border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--green);border-color:var(--ink);color:#fbf0d4;font-size:1.4rem;box-shadow:inset 0 0 0 3px var(--green),inset 0 0 0 5px #fbf0d4,0 4px 0 #0004}
+button:active{transform:translateY(2px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d99a1e;outline-offset:2px}
+.row{display:flex;gap:8px}
+#accounts{background:var(--card);border:3px solid var(--ink);border-radius:16px;overflow:hidden;margin:6px 0 16px;box-shadow:5px 6px 0 var(--shadow)}
+.acc{--c:#8b4a2b;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 18px;border-bottom:2px solid var(--ink);box-shadow:inset 8px 0 var(--c)}
+.acc:last-child{border-bottom:0}.acc span{overflow-wrap:anywhere}.acc b{font-size:1.3rem;white-space:nowrap}
+.acc:nth-child(8n+2){--c:#1f4fa3}.acc:nth-child(8n+3){--c:#c43c7d}.acc:nth-child(8n+4){--c:#1c8a4c}.acc:nth-child(8n+5){--c:#b01c1e}.acc:nth-child(8n+6){--c:#7a3fa0}.acc:nth-child(8n+7){--c:#0b7c99}.acc:nth-child(8n){--c:#a67c00}
+.tabs button[aria-pressed=true]{background:var(--green);color:#fbf0d4}
+.tx{border-bottom:2px dashed var(--mut);padding:10px 0}.tx:last-child{border:0}
+.tx small{color:var(--mut);display:block}
+#msg{position:sticky;top:8px;z-index:3;text-align:center;margin-bottom:12px;background:var(--card);border:2px solid var(--red);border-radius:10px;padding:10px}
+#msg:empty{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div aria-hidden="true"><i class="strip tl"></i><i class="strip tr"></i><i class="strip bl"></i><i class="strip br"></i></div>
+<main>
+<svg class="art" viewBox="0 0 210 100" aria-hidden="true" stroke="#111c17" stroke-width="3" stroke-linejoin="round"><path d="M12 60l90-24 26 26-90 28z" fill="#f3e6bd"/><path d="M12 53l90-24 26 26-90 28z" fill="#f3e6bd"/><path d="M12 46l90-24 26 26-90 28z" fill="#f3e6bd"/><path d="M12 39l90-24 26 26-90 28z" fill="#f3e6bd"/><path d="M12 32l90-24 26 26-90 28z" fill="#a9c79b"/><path d="M58 20l20-6 27 27-21 7z" fill="#b01c1e"/><ellipse cx="50" cy="35" rx="11" ry="7" fill="#5f8f62"/><g transform="translate(122 48) rotate(-8)"><rect width="42" height="42" rx="9" fill="#f9efd2"/><g fill="#111c17" stroke="none"><circle cx="11" cy="11" r="4"/><circle cx="31" cy="11" r="4"/><circle cx="21" cy="21" r="4"/><circle cx="11" cy="31" r="4"/><circle cx="31" cy="31" r="4"/></g></g><g transform="translate(160 30) rotate(14)"><rect width="42" height="42" rx="9" fill="#f9efd2"/><g fill="#111c17" stroke="none"><circle cx="11" cy="11" r="4"/><circle cx="31" cy="11" r="4"/><circle cx="21" cy="21" r="4"/><circle cx="11" cy="31" r="4"/><circle cx="31" cy="31" r="4"/></g></g></svg>
+<h1 class="plaque">Monopoly banken</h1>
+<div id="msg" role="status"></div>
+
+<section id="start">
+  <div class="card">
+    <h2 class="plaque">Skapa rum</h2>
+    <label>Ditt namn<input id="name" placeholder="Skriv ditt namn" maxlength="16"></label>
+    <label><input type="checkbox" id="hostPlays" checked>Jag spelar också</label>
+    <label>Startpengar<div class="money"><svg viewBox="0 0 42 32" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"><path d="M3 12L22 3l17 8-19 10zM3 18l17 9 19-10M3 12v6M39 11v6M20 21v6"/></svg><input id="startMoney" type="number" value="1500" min="0"></div></label>
+    <button class="primary" id="create">Skapa rum</button>
+  </div>
+  <div class="or"><span>eller</span></div>
+  <div class="card">
+    <h2 class="plaque">Gå med i rum</h2>
+    <label>Ditt namn<input id="joinName" placeholder="Skriv ditt namn" maxlength="16"></label>
+    <label>Rumskod<input id="code" placeholder="Ange rumskod" maxlength="5" autocapitalize="characters"></label>
+    <button id="join">Gå med i rum</button>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="card">Rumskod: <b id="roomCode" style="font-size:1.6rem;letter-spacing:3px"></b>
+    <button id="share">Kopiera inbjudningslänk</button>
+  </div>
+  <div class="row tabs">
+    <button id="tabPay" aria-pressed="true">Pengar</button>
+    <button id="tabHist" aria-pressed="false">Historik</button>
+  </div>
+  <div id="pay">
+    <div id="accounts"></div>
+    <div class="card">
+      <label>Från<select id="from"></select></label>
+      <label>Till<select id="to"></select></label>
+      <input id="amt" type="number" inputmode="numeric" min="1" placeholder="Belopp">
+      <div class="row" id="quick"></div>
+      <button class="primary" id="send">Skicka pengar</button>
+    </div>
+  </div>
+  <div id="hist" hidden>
+    <select id="filter" aria-label="Visa historik för"></select>
+    <div class="card" id="log"></div>
+  </div>
+  <button id="leave">Lämna rummet</button>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = 'polo-monopol-';
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch(e){ return null } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k) }catch(e){} }
+};
+const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+const token = store.get('mp_token') || rand(20);
+store.set('mp_token', token);
+
+let isHost = false, peer, conn, host, state, me = null, code, myName, timer;
+const conns = new Set();
+
+const say = t => { $('msg').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('msg').textContent = '', 4000) };
+const label = id => id === 'bank' ? 'Banken' : id === 'tax' ? 'Tax' : (state.players.find(p => p.id === id) || {}).name || '?';
+const kr = n => n.toLocaleString('sv-SE') + ' kr';
+
+/* ---------- Värden: äger all data ---------- */
+const publicState = () => ({ tax: host.tax, log: host.log, players: host.players.map(({id,name,money}) => ({id,name,money})) });
+
+function broadcast(){
+  store.set('mp_host', host);
+  state = publicState();
+  conns.forEach(c => c.open && c.send({ t:'state', state, you:c.pid }));
+  render();
+}
+
+function addPlayer(tok, name){
+  let p = host.players.find(p => p.token === tok);
+  if (!p) {
+    let base = String(name || '').trim().slice(0,16) || 'Spelare', n = base, i = 2;
+    while (host.players.some(p => p.name === n)) n = base + ' ' + i++;
+    p = { id:'p' + rand(6), token:tok, name:n, money:host.start };
+    host.players.push(p);
+  }
+  return p;
+}
+
+function transfer(from, to, amt){
+  const find = id => host.players.find(p => p.id === id);
+  const valid = id => id === 'bank' || id === 'tax' || find(id);
+  if (!valid(from) || !valid(to) || from === to) return 'Välj en annan mottagare.';
+  if (from === 'tax' && to === 'bank') return 'Tax kan bara skicka till spelare.';
+  if (!Number.isInteger(amt) || amt <= 0) return 'Skriv ett belopp i hela kronor.';
+  const have = from === 'bank' ? Infinity : from === 'tax' ? host.tax : find(from).money;
+  if (have < amt) return 'Det finns inte tillräckligt med pengar.';
+  if (from === 'tax') host.tax -= amt; else if (from !== 'bank') find(from).money -= amt;
+  if (to === 'tax') host.tax += amt; else if (to !== 'bank') find(to).money += amt;
+  host.log.unshift({ from, to, amt, time:Date.now() });
+  broadcast();
+  return null;
+}
+
+function startHost(saved){
+  isHost = true; host = saved; code = host.code; me = host.me;
+  peer = new Peer(PREFIX + code);
+  peer.on('open', () => { showGame(); broadcast(); keepAwake() });
+  peer.on('connection', c => {
+    conns.add(c);
+    c.on('close', () => conns.delete(c));
+    c.on('data', d => {
+      if (d.t === 'join') { c.pid = addPlayer(String(d.token), d.name).id; broadcast() }
+      if (d.t === 'tx' && c.pid) {
+        const err = transfer(c.pid, d.to, d.amt);   // avsändaren bestäms av värden
+        c.send({ t:'msg', text: err || 'Pengarna är skickade.' });
+      }
+    });
+  });
+  peer.on('disconnected', () => !peer.destroyed && setTimeout(() => !peer.destroyed && peer.reconnect(), 2000));
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') { say('Öppnar rummet igen, vänta…'); peer.destroy(); setTimeout(() => startHost(host), 3000) }
+    else if (e.type !== 'peer-unavailable') say('Anslutningsproblem: ' + e.type);
+  });
+}
+
+/* ---------- Spelare ---------- */
+function startClient(){
+  isHost = false;
+  clearTimeout(timer);
+  const old = peer;
+  const mine = peer = new Peer();
+  if (old) old.destroy();   // efter bytet, så att gamla händelser ignoreras
+  const retry = text => { if (peer !== mine) return; say(text); clearTimeout(timer); timer = setTimeout(startClient, 3000) };
+  mine.on('open', () => {
+    conn = mine.connect(PREFIX + code, { reliable:true });
+    conn.on('open', () => conn.send({ t:'join', token, name:myName }));
+    conn.on('data', d => {
+      if (d.t === 'msg') return say(d.text);
+      state = d.state; me = d.you;
+      store.set('mp_session', { code, name:myName });
+      showGame(); render();
+    });
+    conn.on('close', () => retry('Tappade kontakten, försöker igen…'));
+  });
+  mine.on('error', e => retry(e.type === 'peer-unavailable' ? 'Hittar inte rummet. Kontrollera koden och att värden har sidan öppen.' : 'Anslutningsproblem, försöker igen…'));
+}
+
+/* ---------- Gränssnitt ---------- */
+function showGame(){
+  $('start').hidden = true; $('game').hidden = false;
+  $('roomCode').textContent = code;
+}
+
+function options(sel, ids){
+  const old = sel.value;
+  sel.replaceChildren(...ids.map(id => new Option(id === 'all' ? 'Alla' : label(id) + (id === me ? ' (du)' : ''), id)));
+  if (ids.includes(old)) sel.value = old;
+}
+
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  e.textContent = text; if (cls) e.className = cls;
+  return e;
+}
+
+function render(){
+  const players = state.players.map(p => p.id);
+  $('accounts').replaceChildren(...[...players, 'tax', 'bank'].map(id => {
+    const row = el('div', '', 'acc');
+    const money = id === 'bank' ? '∞' : kr(id === 'tax' ? state.tax : state.players.find(p => p.id === id).money);
+    row.append(el('span', label(id) + (id === me ? ' (du)' : '')), el('b', money));
+    if (id === 'bank' || id === 'tax') row.style.setProperty('--c', `var(--${id})`);
+    return row;
+  }));
+  // Värden styr banken, tax och sig själv. Andra skickar bara från sitt eget konto.
+  options($('from'), isHost ? [...(me ? [me] : []), 'bank', 'tax'] : [me]);
+  updateTo();
+  options($('filter'), ['all', ...players, 'bank', 'tax']);
+  renderLog();
+}
+
+function updateTo(){
+  const f = $('from').value;
+  options($('to'), [...state.players.map(p => p.id), 'tax', 'bank'].filter(id => id !== f && !(f === 'tax' && id === 'bank')));
+}
+
+function renderLog(){
+  const who = $('filter').value;
+  const list = state.log.filter(t => who === 'all' || t.from === who || t.to === who);
+  $('log').replaceChildren(...list.map(t => {
+    const sign = who === 'all' ? '' : t.to === who ? '+' : '−';
+    const row = el('div', `${label(t.from)} skickade till ${label(t.to)}: ${sign}${kr(t.amt)}`, 'tx');
+    row.append(el('small', new Date(t.time).toLocaleTimeString('sv-SE')));
+    return row;
+  }));
+  if (!list.length) $('log').textContent = 'Inga överföringar än.';
+}
+
+async function keepAwake(){ try{ await navigator.wakeLock.request('screen') }catch(e){} }
+
+$('create').onclick = () => {
+  const name = $('name').value.trim(), plays = $('hostPlays').checked;
+  if (plays && !name) return say('Skriv ditt namn först.');
+  host = { code:rand(5), start:Math.max(0, parseInt($('startMoney').value) || 0), tax:0, players:[], log:[], me:null };
+  if (plays) host.me = addPlayer(token, name).id;
+  say('Skapar rummet…');
+  startHost(host);
+};
+
+$('join').onclick = () => {
+  myName = $('joinName').value.trim(); code = $('code').value.trim().toUpperCase();
+  if (!myName || code.length !== 5) return say('Skriv ditt namn och rumskoden (5 tecken).');
+  say('Ansluter…');
+  startClient();
+};
+
+$('send').onclick = () => {
+  const from = $('from').value, to = $('to').value, amt = Number($('amt').value);
+  if (!Number.isInteger(amt) || amt <= 0) return say('Skriv ett belopp i hela kronor.');
+  if (isHost) {
+    const err = transfer(from, to, amt);
+    say(err || 'Pengarna är skickade.');
+    if (err) return;
+  } else {
+    if (!conn || !conn.open) return say('Ingen kontakt med värden just nu.');
+    conn.send({ t:'tx', to, amt });
+  }
+  $('amt').value = '';
+};
+
+[50,100,200,500].forEach(n => {
+  const b = el('button', '+' + n);
+  b.onclick = () => $('amt').value = Number($('amt').value) + n;
+  $('quick').append(b);
+});
+
+$('from').onchange = updateTo;
+$('filter').onchange = renderLog;
+
+['tabPay','tabHist'].forEach(id => $(id).onclick = () => {
+  const h = id === 'tabHist';
+  $('hist').hidden = !h; $('pay').hidden = h;
+  $('tabHist').setAttribute('aria-pressed', h);
+  $('tabPay').setAttribute('aria-pressed', !h);
+});
+
+$('share').onclick = async () => {
+  const url = location.href.split('?')[0] + '?rum=' + code;
+  try{ await navigator.clipboard.writeText(url); say('Länken är kopierad.') }catch(e){ say(url) }
+};
+
+$('leave').onclick = () => {
+  if ($('leave').dataset.sure !== '1') {
+    $('leave').dataset.sure = '1';
+    $('leave').textContent = isHost ? 'Tryck igen för att avsluta spelet för alla' : 'Tryck igen för att lämna';
+    return;
+  }
+  store.del(isHost ? 'mp_host' : 'mp_session');
+  location.href = location.href.split('?')[0];
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !code || !peer) return;
+  if (isHost) { keepAwake(); if (peer.disconnected && !peer.destroyed) peer.reconnect() }
+  else if (!conn || !conn.open) startClient();
+});
+
+/* Återuppta efter omladdning */
+const invite = new URLSearchParams(location.search).get('rum');
+const savedHost = store.get('mp_host'), session = store.get('mp_session');
+if (invite && (!savedHost || savedHost.code !== invite)) {
+  $('code').value = invite;
+  if (session && session.code === invite) { code = invite; myName = session.name; startClient() }
+} else if (savedHost) startHost(savedHost);
+else if (session) { code = session.code; myName = session.name; startClient() }
+</script>
+</body>
+</html>
