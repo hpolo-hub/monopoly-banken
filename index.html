@@ -102,6 +102,16 @@ nav.tabs button{margin:0;max-width:150px}
 <section id="game" hidden>
   <div id="roomLine">Rum <b id="roomTop"></b></div>
   <div id="pay">
+    <div id="result" class="card" hidden>
+    <h2>Spelet är slut</h2>
+    <div id="winner"></div>
+    <svg id="chart" viewBox="0 0 400 260" role="img" aria-label="Pengar per spelare genom spelet"></svg>
+    <div id="legend"></div>
+    <h3>Höjdpunkter</h3>
+    <div id="highlights"></div>
+    <h3>Titlar</h3>
+    <div id="titles"></div>
+  </div>
     <div id="accounts"></div>
     <div class="card" id="payForm">
       <div id="fromBox">Från<div class="chips" id="fromChips"></div><select id="from" hidden></select></div>
@@ -136,34 +146,24 @@ nav.tabs button{margin:0;max-width:150px}
     <button id="again">Nytt spel med samma gäng</button>
     <div class="row" id="againAsk" hidden><button id="againNo">Avbryt</button><button id="againYes" class="yes">Ja, börja om</button></div>
   </div>
+  <button id="mute"></button>
   <button id="leave">Lämna rummet</button>
   </div>
   <nav class="tabs">
     <button id="tabPay" aria-pressed="true">Pengar</button>
     <button id="tabHist" aria-pressed="false">Historik</button>
     <button id="tabMore" aria-pressed="false">Mer</button>
-  </div>
-  <div id="result" class="card" hidden>
-    <h2>Spelet är slut</h2>
-    <div id="winner"></div>
-    <svg id="chart" viewBox="0 0 400 260" role="img" aria-label="Pengar per spelare genom spelet"></svg>
-    <div id="legend"></div>
-    <h3>Höjdpunkter</h3>
-    <div id="highlights"></div>
-    <h3>Titlar</h3>
-    <div id="titles"></div>
   </nav>
 </section>
 </main>
 <div id="toast" role="alert" hidden></div>
 
-<script src="gubbar.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const PREFIX = 'polo-monopol-';
-const ICONS = ['🚗','🎩','🐶','🚢','🐱','🦖','🚀','👟', ...(Array.isArray(window.EXTRA_ICONS) ? window.EXTRA_ICONS : [])];   // egna gubbar från gubbar.js
+const ICONS = ['🚗','🎩','🐶','🚢','🐱','🦖','🚀','👟'];
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} },
@@ -336,12 +336,15 @@ function render(){
 }
 
 // Ljud skapas i webbläsaren. Mobiler kräver ett tryck innan ljud får spelas.
-let audio;
+let audio, muted = !!store.get('mp_mute');
+const drawMute = () => $('mute').textContent = muted ? '🔇 Ljud och vibration: av' : '🔊 Ljud och vibration: på';
+drawMute();
+$('mute').onclick = () => { muted = !muted; store.set('mp_mute', muted); drawMute() };
 document.addEventListener('pointerdown', () => {
   try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() }catch(e){}
 });
 function tone(freq, start, length, type = 'triangle', end = freq){
-  if (!audio) return;
+  if (!audio || muted) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + start;
   o.type = type;
   o.frequency.setValueAtTime(freq, t); o.frequency.linearRampToValueAtTime(end, t + length);
@@ -382,7 +385,7 @@ function notify(){
   $('toast').hidden = false;
   clearTimeout(notify.t); notify.t = setTimeout(() => $('toast').hidden = true, 4000);
   kaching();
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (!muted && navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
 
 function chips(id){
