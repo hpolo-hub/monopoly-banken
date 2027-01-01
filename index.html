@@ -70,6 +70,9 @@ summary{cursor:pointer;font-weight:800}details[open] summary{margin-bottom:10px}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;gap:8px;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:3px solid var(--ink)}
 nav.tabs button{margin:0;max-width:150px}
 #toast{bottom:90px!important}
+#calcOut{font-size:1.6rem;text-align:right;border:2px solid var(--ink);border-radius:10px;padding:8px 14px;margin-bottom:8px;overflow-x:auto;white-space:nowrap}
+#calcKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#calcKeys button{margin:0;padding:0}
+#quick{gap:6px}#quick button{padding:0;min-width:0;font-size:1rem}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -81,6 +84,7 @@ nav.tabs button{margin:0;max-width:150px}
 <div id="msg" role="status"></div>
 
 <section id="start">
+  <button id="lastResult" hidden>Visa senaste slutresultatet</button>
   <div class="card">
     <h2 class="plaque">Skapa rum</h2>
     <label>Ditt namn<input id="name" placeholder="Skriv ditt namn" maxlength="16"></label>
@@ -102,6 +106,7 @@ nav.tabs button{margin:0;max-width:150px}
 <section id="game" hidden>
   <div id="roomLine">Rum <b id="roomTop"></b></div>
   <div id="pay">
+    <div id="claims"></div>
     <div id="result" class="card" hidden>
     <h2>Spelet är slut</h2>
     <div id="winner"></div>
@@ -120,6 +125,10 @@ nav.tabs button{margin:0;max-width:150px}
       <div class="row" id="quick"></div>
       <button class="primary" id="send">Skicka pengar</button>
     </div>
+  <details class="card" id="calc"><summary>🧮 Miniräknare</summary>
+      <div id="calcOut">0</div><div id="calcKeys"></div>
+      <button id="calcUse">Använd som belopp</button>
+    </details>
   <details class="card" id="quickEvents"><summary>Snabbhändelser</summary>
       <label id="qpLabel">Snabbknappar för<select id="qp"></select></label>
       <div class="grid" id="events"></div>
@@ -184,10 +193,44 @@ const kr = n => n.toLocaleString('sv-SE') + ' kr';
 /* ---------- Värden: äger all data ---------- */
 const publicState = () => ({ tax: host.tax, log: host.log, start: host.start, over: !!host.over, began: host.began, ended: host.ended, players: host.players.map(({id,name,money,out,since,icon,color}) => ({id,name,money,out:!!out,since,icon,color})) });
 
+let claims = [];   // någon okänd mobil med ett namn som redan finns
+const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+function drawClaims(){
+  $('claims').replaceChildren(...claims.map(cl => {
+    const box = el('div', `${cl.player.name} försöker gå med igen från en ny webbläsare.`, 'card');
+    const yes = el('button', 'Ja, det är ' + cl.player.name, 'primary'), no = el('button', 'Nej, ny spelare');
+    const done = () => { claims = claims.filter(x => x !== cl); drawClaims() };
+    yes.onclick = () => {
+      conns.forEach(c => { if (c.pid === cl.player.id) c.pid = null });
+      cl.player.token = cl.token; cl.conn.pid = cl.player.id; done(); broadcast();
+    };
+    no.onclick = () => { cl.conn.pid = addPlayer(cl.token, cl.player.name, cl.look).id; done(); broadcast() };
+    box.append(yes, no);
+    return box;
+  }));
+}
+
+function join(c, d){
+  const tok = String(d.token);
+  claims = claims.filter(x => x.token !== tok);
+  const twin = !host.players.some(p => p.token === tok) && host.players.find(p => sameName(p.name, d.name));
+  if (twin) {
+    claims.push({ conn:c, token:tok, player:twin, look:d.look || {} });
+    c.send({ t:'msg', text:'Väntar på att värden släpper in dig…' });
+    drawClaims(); say(twin.name + ' vill komma tillbaka. Se under Pengar.');
+    return;
+  }
+  drawClaims();
+  c.pid = addPlayer(tok, d.name, d.look || {}).id;
+  broadcast();
+}
+
 function broadcast(){
   store.set('mp_host', host);
   state = publicState();
-  conns.forEach(c => c.open && c.send({ t:'state', state, you:c.pid }));
+  if (state.over) store.set('mp_last', { state, me });
+  conns.forEach(c => c.open && c.pid && c.send({ t:'state', state, you:c.pid }));
   render();
 }
 
@@ -237,14 +280,14 @@ function removePlayer(id){
 }
 
 function startHost(saved){
-  isHost = true; host = saved; code = host.code; me = host.me;
+  isHost = true; store.set('mp_role', 'host'); host = saved; code = host.code; me = host.me;
   peer = new Peer(PREFIX + code);
   peer.on('open', () => { showGame(); broadcast(); keepAwake() });
   peer.on('connection', c => {
     conns.add(c);
-    c.on('close', () => conns.delete(c));
+    c.on('close', () => { conns.delete(c); claims = claims.filter(x => x.conn !== c); drawClaims() });
     c.on('data', d => {
-      if (d.t === 'join') { c.pid = addPlayer(String(d.token), d.name, d.look || {}).id; broadcast() }
+      if (d.t === 'join') join(c, d);
       if (d.t === 'tx' && c.pid) {
         const err = transfer(c.pid, d.to, d.amt);   // avsändaren bestäms av värden
         c.send({ t:'msg', text: err || 'Pengarna är skickade.' });
@@ -273,6 +316,8 @@ function startClient(){
       if (d.t === 'msg') return say(d.text);
       state = d.state; me = d.you;
       store.set('mp_session', { code, name:myName });
+      store.set('mp_role', 'client');
+      if (state.over) store.set('mp_last', { code, state, me });
       showGame(); render();
     });
     conn.on('close', () => retry('Tappade kontakten, försöker igen…'));
@@ -282,6 +327,7 @@ function startClient(){
 
 /* ---------- Gränssnitt ---------- */
 function showGame(){
+  keepAwake();
   $('start').hidden = true; $('game').hidden = false;
   $('roomCode').textContent = code;
   $('roomTop').textContent = code;
@@ -524,7 +570,13 @@ function titles(lines, txs){
   $('titles').replaceChildren(...rows);
 }
 
-async function keepAwake(){ try{ await navigator.wakeLock.request('screen') }catch(e){} }
+let wake;
+async function keepAwake(){
+  if (wake && !wake.released) return;
+  try{ wake = await navigator.wakeLock.request('screen') }catch(e){}
+}
+// vissa mobiler tillåter det först efter ett tryck
+document.addEventListener('pointerdown', () => { if (!$('game').hidden) keepAwake() });
 
 // Val av gubbe och färg, samma val visas i båda korten
 const look = store.get('mp_look') || { icon:0, color:0 };
@@ -585,7 +637,7 @@ $('send').onclick = () => {
 // Två tryck för att skicka, så att inget skickas av misstag
 let armed = null;
 function disarm(){ if (armed) { armed.textContent = armed.dataset.text; armed.classList.remove('yes'); armed = null } }
-[['🏁 Förbi Start +200', 'bank', 200, true], ['🚓 Ut ur fängelse −50', 'bank', 50], ['🧾 Inkomstskatt −200', 'tax', 200], ['💎 Lyxskatt −100', 'tax', 100]].forEach(([text, other, amt, fromBank]) => {
+[['🏁 Förbi Start +200', 'bank', 200, true], ['🚓 Ut ur fängelse −50', 'tax', 50], ['🧾 Inkomstskatt −200', 'tax', 200], ['💎 Lyxskatt −100', 'tax', 100]].forEach(([text, other, amt, fromBank]) => {
   const b = el('button', text);
   b.dataset.text = text;
   if (fromBank) b.dataset.host = '1';
@@ -599,7 +651,7 @@ function disarm(){ if (armed) { armed.textContent = armed.dataset.text; armed.cl
 });
 $('qp').onchange = disarm;
 
-[50,100,200,500].forEach(n => {
+[10,50,100,200,500].forEach(n => {
   const b = el('button', '+' + n);
   b.onclick = () => $('amt').value = Number($('amt').value) + n;
   $('quick').append(b);
@@ -660,11 +712,55 @@ $('leave').onclick = () => {
   location.href = location.href.split('?')[0];
 };
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !code || !peer) return;
-  if (isHost) { keepAwake(); if (peer.disconnected && !peer.destroyed) peer.reconnect() }
-  else if (!conn || !conn.open) startClient();
+function reconnect(){
+  if (!code || !peer) return;
+  keepAwake();   // låset släpps när sidan göms, så begär det igen
+  if (isHost) { if (peer.disconnected && !peer.destroyed) peer.reconnect() }
+  else startClient();   // ny anslutning, en gammal kan se öppen ut fast den är död
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconnect() });
+window.addEventListener('online', reconnect);
+
+// Miniräknare
+let expr = '';
+function calculate(text){
+  const parts = text.match(/\d+(\.\d+)?|[+−×÷]/g) || [];
+  const terms = [Number(parts[0]) || 0];
+  for (let k = 1; k + 1 < parts.length; k += 2) {
+    const op = parts[k], n = Number(parts[k + 1]);
+    if (op === '+') terms.push(n);
+    else if (op === '−') terms.push(-n);
+    else if (op === '×') terms[terms.length - 1] *= n;
+    else terms[terms.length - 1] /= n;
+  }
+  const sum = terms.reduce((a, b) => a + b, 0);
+  return Number.isFinite(sum) ? Math.round(sum * 100) / 100 : 0;
+}
+['7','8','9','÷','4','5','6','×','1','2','3','−','C','0','=','+'].forEach(key => {
+  const b = el('button', key);
+  b.type = 'button';
+  b.onclick = () => {
+    if (key === 'C') expr = '';
+    else if (key === '=') expr = String(Math.max(0, calculate(expr)));
+    else if ('+−×÷'.includes(key)) { if (expr) expr = expr.replace(/[+−×÷]$/, '') + key }
+    else if (expr.length < 24) expr += key;
+    $('calcOut').textContent = expr || '0';
+  };
+  $('calcKeys').append(b);
 });
+$('calcUse').onclick = () => {
+  const v = Math.round(calculate(expr));
+  if (v <= 0) return say('Räkna ut ett belopp först.');
+  $('amt').value = v; $('calc').open = false;
+};
+
+function showSaved(saved){
+  isHost = false; state = saved.state; me = saved.me; code = saved.code || code || '';
+  showGame(); render();
+}
+const last = store.get('mp_last');
+$('lastResult').hidden = !last;
+$('lastResult').onclick = () => showSaved(last);
 
 /* Återuppta efter omladdning */
 const invite = new URLSearchParams(location.search).get('rum');
@@ -673,8 +769,10 @@ if (invite && (!savedHost || savedHost.code !== invite)) {
   $('code').value = invite;
   setTimeout(() => $('joinName').scrollIntoView({ block:'center' }), 300);
   if (session && session.code === invite) { code = invite; myName = session.name; startClient() }
-} else if (savedHost) startHost(savedHost);
+} else if (savedHost && !(session && store.get('mp_role') === 'client')) startHost(savedHost);
 else if (session) { code = session.code; myName = session.name; startClient() }
+// Sparad analys visas direkt även om värden har stängt sidan
+if (!isHost && session && last && last.code === session.code && code === session.code) showSaved(last);
 </script>
 </body>
 </html>
